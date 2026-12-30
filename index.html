@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Film Vault</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0c0a08;--steel:#6d716b;--brass:#b9995a;--paper:#e6dcc3;--lamp:#b8392a;--d:min(84vw,52vh,430px)}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--paper);font:16px "Special Elite",Courier,monospace}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:20px;overflow:auto}
+#door{background:radial-gradient(circle at 50% 38%,#2b2821,var(--ink) 70%);transition:opacity .7s}
+h1{font-weight:400;font-size:clamp(24px,6vw,36px)}
+.frame{width:var(--d);height:var(--d);flex:none;border-radius:50%;position:relative;perspective:1400px;background:#1b1813;box-shadow:0 0 0 14px #2d2e2a,0 0 0 17px #55574f,0 30px 60px #000;transition:transform 1.3s cubic-bezier(.6,0,.9,.4)}
+.leaf{position:absolute;inset:0;border-radius:50%;transform-origin:0 50%;transition:transform 1.5s cubic-bezier(.65,0,.3,1),filter 1.5s;background:radial-gradient(circle,transparent 60%,#0006 61%,transparent 63%,transparent 68%,#fff3 69%,#0007 71%,transparent 72%),repeating-radial-gradient(circle,#fff1 0 1px,#0001 2px 4px),conic-gradient(#8b8f87,#3d403b,#a4a79d,#484b45,#8b8f87,#3d403b,#9a9d93,#8b8f87)}
+.bolt{position:absolute;left:calc(50% - 3%);top:calc(50% - 3%);width:6%;height:6%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e9d7a4,#6b5328 70%);box-shadow:0 2px 4px #000;transition:transform .6s .9s}
+.wheel{position:absolute;inset:27%;border-radius:50%;border:calc(var(--d)*.028) solid var(--brass);box-shadow:0 8px 14px #0009,inset 0 4px 8px #0008;transition:transform 1.4s cubic-bezier(.5,0,.2,1)}
+.wheel i{position:absolute;left:-9%;right:-9%;top:calc(50% - var(--d)*.012);height:calc(var(--d)*.024);border-radius:20px;background:linear-gradient(#e6cf94,#6d5529)}
+.wheel b{position:absolute;inset:33%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f0dca6,#5d4720)}
+.open .wheel{transform:rotate(540deg)}
+.open .bolt{transform:rotate(var(--a)) translateY(calc(var(--d)*-.36))!important}
+.swing .leaf{transform:rotateY(-108deg);filter:brightness(.45)}
+.swing .frame{background:#fff0c4}
+.zoom{overflow:hidden!important}.zoom .frame{transform:scale(5)}
+form{display:flex;gap:8px;width:min(100%,400px)}
+input,button{font:inherit;color:var(--paper);background:#17140f;border:1px solid #7a6a47;border-radius:3px;padding:12px 14px}
+input{flex:1;min-width:0}
+button{cursor:pointer}
+button.main{background:var(--brass);color:var(--ink)}
+:focus-visible{outline:2px solid #ffe3a0;outline-offset:2px}
+#msg{min-height:1.4em;color:#f08a75;text-align:center}
+.shake{animation:sh .4s}
+@keyframes sh{25%{transform:translateX(-12px)}75%{transform:translateX(12px)}}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+.bar{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px;z-index:3}
+#theater{background:#000;gap:14px;animation:fade 1.2s}
+@keyframes fade{from{opacity:0}}
+#screenbox{width:min(100%,1100px,128vh);aspect-ratio:16/9;background:#050505;box-shadow:0 0 80px #fff1;position:relative}
+#screenbox>*{position:absolute;inset:0;width:100%;height:100%;border:0}
+#ph{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;border:1px dashed #7a6a47;padding:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#setup input,textarea{width:min(100%,440px);flex:none}
+textarea{height:110px;background:#000;color:var(--paper);padding:8px}
+</style>
+</head>
+<body>
+<main id="door" class="screen">
+  <h1>The Film Vault</h1>
+  <div class="frame"><div class="leaf" id="leaf"><div class="wheel"><i></i><i style="transform:rotate(60deg)"></i><i style="transform:rotate(120deg)"></i><b></b></div></div></div>
+  <form id="f"><input id="pw" type="password" placeholder="Password" aria-label="Password" autocomplete="off" required><button class="main">Open vault</button></form>
+  <p id="msg" role="alert"></p>
+</main>
+
+<canvas id="fx" hidden></canvas>
+
+<section id="theater" class="screen" hidden>
+  <div id="screenbox"></div>
+  <div class="row"><button id="replay">Replay opening</button><button id="lock">Lock vault</button></div>
+</section>
+
+<div class="bar"><button id="mute">Sound on</button><button id="skip" hidden>Skip</button></div>
+
+<section id="setup" class="screen" hidden>
+  <h1>Set your password and film</h1>
+  <input id="np" placeholder="New password" aria-label="New password">
+  <input id="nv" placeholder="film.mp4 or a YouTube link" aria-label="Video file or link">
+  <button class="main" id="make">Create lock line</button>
+  <textarea id="out" readonly aria-label="Lock line" placeholder="Your line appears here. Paste it over the LOCK line in index.html."></textarea>
+</section>
+
+<script>
+/* ===== PASTE YOUR LOCK LINE HERE (make it at yoursite/#setup) ===== */
+const LOCK = "";
+/* While LOCK is empty, the password is "rosebud" and a placeholder plays. */
+const TITLE = "Reel One";   // title card text
+const SUBTITLE = "a private screening";
+
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder(), wait = ms => new Promise(r => setTimeout(r, ms));
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
+
+/* ---------- lock ---------- */
+async function keyFrom(pw, salt) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2", salt, iterations:310000, hash:"SHA-256"}, base,
+    {name:"AES-GCM", length:256}, false, ["encrypt","decrypt"]);
+}
+async function unlock(pw) {
+  if (!LOCK) return pw === "rosebud" ? "" : null;
+  try {
+    const b = Uint8Array.from(atob(LOCK), c => c.charCodeAt(0));
+    const out = await crypto.subtle.decrypt({name:"AES-GCM", iv:b.slice(16,28)}, await keyFrom(pw, b.slice(0,16)), b.slice(28));
+    return new TextDecoder().decode(out);
+  } catch { return null; }
+}
+$("make").onclick = async () => {
+  const pw = $("np").value.trim(), v = $("nv").value.trim();
+  if (pw.length < 6 || !v) return $("out").value = "Use a password of 6+ characters and enter a video.";
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM", iv}, await keyFrom(pw, salt), enc.encode(v)));
+  $("out").value = `const LOCK = "${btoa(String.fromCharCode(...salt, ...iv, ...ct))}";`;
+  $("out").select();
+};
+
+/* ---------- sound (synthesised, no files needed) ---------- */
+let ac, master, noise, muted = false;
+function initAudio() {
+  if (ac) return ac.resume();
+  const A = window.AudioContext || window.webkitAudioContext;
+  if (!A) return;
+  ac = new A(); master = ac.createGain(); master.connect(ac.destination);
+  master.gain.value = muted ? 0 : 1;
+  noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+  const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2-1;
+}
+function sound(freq, dur, vol, isNoise, at = 0) {
+  if (!ac) return;
+  const t = ac.currentTime + at, g = ac.createGain();
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  g.connect(master);
+  let s;
+  if (isNoise) {
+    s = ac.createBufferSource(); s.buffer = noise;
+    const f = ac.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq;
+    s.connect(f); f.connect(g);
+  } else { s = ac.createOscillator(); s.frequency.value = freq; s.connect(g); }
+  s.start(t); s.stop(t + dur);
+}
+$("mute").onclick = () => {
+  muted = !muted; if (master) master.gain.value = muted ? 0 : 1;
+  $("mute").textContent = muted ? "Sound off" : "Sound on";
+};
+
+/* ---------- vault door ---------- */
+for (let i = 0; i < 12; i++) {
+  const s = document.createElement("span"); s.className = "bolt";
+  s.style.setProperty("--a", i*30 + "deg");
+  s.style.transform = `rotate(${i*30}deg) translateY(calc(var(--d) * -.43))`;
+  $("leaf").appendChild(s);
+}
+let source = "", busy = false;
+$("f").onsubmit = async e => {
+  e.preventDefault(); if (busy) return; busy = true;
+  initAudio(); primed = document.createElement("video"); primed.load(); // lets the film autoplay later
+  if (!crypto.subtle) { $("msg").textContent = "Open this page over https to unlock it."; busy = false; return; }
+  const got = await unlock($("pw").value.trim());
+  if (got === null) {
+    $("msg").textContent = "Wrong password. Try again.";
+    sound(120,.25,.5); $("f").classList.remove("shake"); void $("f").offsetWidth; $("f").classList.add("shake");
+    $("pw").select(); busy = false; return;
+  }
+  source = got; $("msg").textContent = ""; $("pw").value = ""; $("pw").blur();
+  const door = $("door");
+  door.classList.add("open");
+  for (let i = 0; i < 9; i++) sound(2400,.04,.35,true,i*.13);
+  await wait(1500); sound(70,.6,.9); sound(300,.3,.6,true);
+  door.classList.add("swing"); await wait(1400);
+  door.classList.add("zoom"); await wait(800);
+  door.style.opacity = 0;
+  cutscene();
+};
+let primed;
+
+/* ---------- film cutscene ---------- */
+const cv = $("fx"), c = cv.getContext("2d");
+const grain = [...Array(4)].map(() => {
+  const n = document.createElement("canvas"); n.width = n.height = 180;
+  const x = n.getContext("2d"), im = x.createImageData(180,180);
+  for (let i = 0; i < im.data.length; i += 4) { im.data.fill(Math.random()*255, i, i+3); im.data[i+3] = 34; }
+  x.putImageData(im,0,0); return n;
+});
+let W, H, raf, running = false;
+function size() {
+  const r = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight; cv.width = W*r; cv.height = H*r; c.setTransform(r,0,0,r,0,0);
+}
+addEventListener("resize", () => running && size());
+const circle = (x,y,r) => { c.beginPath(); c.arc(x,y,r,0,7); c.stroke(); };
+const text = (s,y,px,font,col) => {
+  c.fillStyle = col; c.font = `${px}px ${font}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(s,W/2,y);
+};
+
+function strip(t) {                       // film racing through the gate, easing to a stop
+  const w = Math.min(W*.8, H*.7), h = w*.75, x = (W-w)/2;
+  const off = 14 * h * Math.pow(1 - Math.min(t/2.4,1), 3);
+  c.fillStyle = "#17120c"; c.fillRect(x-w*.12, 0, w*1.24, H);
+  for (let i = -3; i < H/h + 3; i++) {
+    const y = H/2 - h/2 + i*h + (off % h);
+    const g = c.createRadialGradient(W/2,y+h/2,10,W/2,y+h/2,w*.7);
+    g.addColorStop(0,"#d9ccaa"); g.addColorStop(1,"#6e6048");
+    c.fillStyle = g; c.fillRect(x, y+6, w, h-12);
+    c.fillStyle = "#f0e6cc";
+    for (let k = 0; k < 4; k++) for (const sx of [x-w*.09, x+w*1.045]) c.fillRect(sx, y + k*h/4 + h/16, w*.045, h/9);
+  }
+  text("Picture start", H/2, w*.09, '"Special Elite",monospace', "#1c160f");
+}
+function leader(t) {
+  const n = 8 - Math.floor(t/.85), p = (t % .85)/.85, R = Math.min(W,H)*.34, X = W/2, Y = H/2;
+  c.fillStyle = "#b5ab93"; c.fillRect(0,0,W,H);
+  c.fillStyle = "#736a57"; c.beginPath(); c.moveTo(X,Y);
+  c.arc(X,Y,Math.hypot(W,H), -Math.PI/2, -Math.PI/2 + p*Math.PI*2); c.fill();
+  c.strokeStyle = "#16120d"; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(0,Y); c.lineTo(W,Y); c.moveTo(X,0); c.lineTo(X,H); c.stroke();
+  c.strokeStyle = "#f3ecd8"; c.lineWidth = 4; circle(X,Y,R); circle(X,Y,R*.84);
+  text(n, Y + R*.05, R*1.15, 'Oswald,Impact,sans-serif', "#16120d");
+}
+function title(t) {
+  c.fillStyle = "#0e0b08"; c.fillRect(0,0,W,H);
+  const u = Math.min(W,H);
+  c.strokeStyle = "#b9995a"; c.lineWidth = 1.5;
+  const bw = Math.min(W*.86, u*1.2), bh = u*.5;
+  c.strokeRect((W-bw)/2,(H-bh)/2,bw,bh); c.strokeRect((W-bw)/2+8,(H-bh)/2+8,bw-16,bh-16);
+  text(TITLE, H/2 - u*.04, Math.min(u*.13, bw*1.4/TITLE.length), '"Special Elite",monospace', "#e6dcc3");
+  text(SUBTITLE, H/2 + u*.11, u*.042, '"Special Elite",monospace', "#b9995a");
+  const open = Math.max(0, Math.min(t/.9, (3.4 - t)/.8, 1));   // iris in, then out
+  c.fillStyle = "#000"; c.beginPath(); c.rect(0,0,W,H);
+  c.arc(W/2,H/2, open*Math.hypot(W,H)/2, 0, 7, true); c.fill("evenodd");
+}
+function age(t) {                          // grain, flicker, scratches, dust, vignette
+  c.fillStyle = c.createPattern(grain[(t*24|0)%4], "repeat");
+  c.save(); const a = Math.random()*180, b = Math.random()*180;
+  c.translate(-a,-b); c.fillRect(0,0,W+180,H+180); c.restore();
+  c.fillStyle = `rgba(0,0,0,${Math.random()*.12*calm})`; c.fillRect(0,0,W,H);
+  c.fillStyle = "rgba(255,245,215,.4)";
+  if (Math.random() < .35) c.fillRect(W*(.2+.6*Math.abs(Math.sin(t*.7))),0,1,H);
+  c.fillStyle = "#14100b";
+  for (let i = 0; i < 3; i++) if (Math.random() < .3) {
+    c.beginPath(); c.arc(Math.random()*W, Math.random()*H, Math.random()*3+.5, 0, 7); c.fill();
+  }
+  const v = c.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.hypot(W,H)*.6);
+  v.addColorStop(0,"transparent"); v.addColorStop(1,"rgba(0,0,0,.85)");
+  c.fillStyle = v; c.fillRect(0,0,W,H);
+}
+function cutscene() {
+  running = true; size(); cv.hidden = false; $("skip").hidden = false; $("theater").hidden = true;
+  const start = performance.now(); let tick = -1, popped = false;
+  const frame = now => {
+    const t = Math.max(0,(now - start)/1000);
+    if (t > 12.3) return show();
+    c.fillStyle = "#000"; c.fillRect(0,0,W,H);
+    c.save(); c.translate((Math.random()-.5)*2.5*calm, (Math.random()-.5)*3*calm);
+    if (t < 2.6) strip(t);
+    else if (t < 8.55) leader(t - 2.6);
+    else if (t > 8.9) title(t - 8.9);
+    c.restore(); age(t);
+    if ((t*12|0) !== tick) { tick = t*12|0; sound(1800,.03,.12,true); }
+    if (!popped && t > 7.7) { popped = true; sound(1000,.07,.3); }
+    raf = requestAnimationFrame(frame);
+  };
+  raf = requestAnimationFrame(frame);
+}
+
+/* ---------- theater ---------- */
+function show() {
+  cancelAnimationFrame(raf); running = false;
+  cv.hidden = true; $("skip").hidden = true; $("door").hidden = true; $("theater").hidden = false;
+  const box = $("screenbox"); box.innerHTML = "";
+  const yt = source.match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/live\/)([\w-]{11})/);
+  if (yt) {
+    box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1&rel=0&playsinline=1" title="Film" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+  } else if (source) {
+    const v = primed || document.createElement("video");
+    Object.assign(v, {src:source, controls:true, playsInline:true, preload:"auto", muted});
+    v.onerror = () => box.innerHTML = '<div id="ph">The film could not load. Check that the file name matches exactly, including capital letters.</div>';
+    box.appendChild(v); v.play().catch(() => {});
+  } else {
+    box.innerHTML = '<div id="ph"><h1>Your film goes here</h1><p>This is the placeholder screen.</p></div>';
+  }
+}
+$("skip").onclick = show;
+addEventListener("keydown", e => e.key === "Escape" && running && show());
+$("replay").onclick = () => { initAudio(); $("screenbox").innerHTML = ""; cutscene(); };
+$("lock").onclick = () => location.reload();
+function route() {
+  const s = location.hash === "#setup";
+  $("setup").hidden = !s; $("door").hidden = s; document.querySelector(".bar").hidden = s;
+}
+addEventListener("hashchange", () => location.reload()); route();
+</script>
+</body>
+</html>
